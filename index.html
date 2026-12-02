@@ -149,14 +149,14 @@
     .t-cs .frame { position: absolute; left: 7%; top: 22%; width: 86%; border-radius: 10px 10px 0 0; overflow: hidden; }
     .t-cs .frame img { display: block; width: 100%; }
 
-    /* Verc card: the live prototype plays its flow on a loop in a window, like the Flourish recording */
-    .t-verc { background: #DDE5FF; view-transition-name: verc-stage; }
-    .t-verc .vw { position: absolute; left: 7%; top: 11.5%; width: 86%; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: #F5F5F2; box-shadow: 0 18px 40px rgba(30, 45, 110, 0.18), 0 2px 6px rgba(30, 45, 110, 0.08); }
-    .t-verc .vw img, .t-verc .vw iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
-    .t-verc .vw iframe { pointer-events: none; }
+    /* Exception review card: the live prototype plays its flow on a loop in a window, like the Flourish recording */
+    .t-er { background: #DDE5FF; view-transition-name: er-stage; }
+    .t-er .vw { position: absolute; left: 7%; top: 11.5%; width: 86%; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: #F5F5F2; box-shadow: 0 18px 40px rgba(30, 45, 110, 0.18), 0 2px 6px rgba(30, 45, 110, 0.08); }
+    .t-er .vw img, .t-er .vw iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+    .t-er .vw iframe { pointer-events: none; }
     /* clicking the card grows it into the project page (browsers with view transitions) */
     @view-transition { navigation: auto; }
-    ::view-transition-group(verc-stage) { animation-duration: 0.55s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+    ::view-transition-group(er-stage) { animation-duration: 0.55s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
 
 
     /* ── FOOTER — the homepage footer, scaled down ── */
@@ -341,11 +341,11 @@
         <p class="work-desc">Redesigned the final steps of Airbnb&rsquo;s booking flow so guests know their total, their refund terms, and what happens next before they tap Pay.</p>
       </a>
 
-      <a class="tile" href="/verc">
-        <div class="thumb t-verc">
-          <div class="vw"><img src="images/verc-poster.jpg" alt="" draggable="false"/><iframe src="/verc-prototype?demo" title="Verc exception review prototype playing on a loop" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></div>
+      <a class="tile" href="/exception-review">
+        <div class="thumb t-er">
+          <div class="vw"><img src="images/exception-review-poster.jpg" alt="" draggable="false"/><iframe src="/exception-review-prototype?demo" title="Exception review prototype playing on a loop" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></div>
         </div>
-        <p class="work-label">Verc - 2026</p>
+        <p class="work-label">Legal Tech - 2026</p>
         <h3 class="work-title">Making AI Document Exceptions Easier to Resolve</h3>
         <p class="work-desc">Designed how compliance operators step in when AI can&rsquo;t match a legal document to a consumer: see what failed, check it against the source, and resolve it with a full audit trail.</p>
       </a>

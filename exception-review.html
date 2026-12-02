@@ -8,13 +8,13 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png"/>
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
   <meta name="description" content="An interactive prototype of an exception review screen where a compliance operator resolves a power of attorney document the AI couldn't match to a consumer."/>
-  <link rel="canonical" href="https://www.diya-mahapatra.com/verc"/>
+  <link rel="canonical" href="https://www.diya-mahapatra.com/exception-review"/>
   <meta property="og:type" content="website"/>
   <meta property="og:site_name" content="Diya Mahapatra"/>
   <meta property="og:title" content="Exception Review — Diya Mahapatra"/>
   <meta property="og:description" content="Human-in-the-loop review for AI-processed legal documents."/>
-  <meta property="og:url" content="https://www.diya-mahapatra.com/verc"/>
-  <meta property="og:image" content="https://www.diya-mahapatra.com/images/verc-poster.jpg"/>
+  <meta property="og:url" content="https://www.diya-mahapatra.com/exception-review"/>
+  <meta property="og:image" content="https://www.diya-mahapatra.com/images/exception-review-poster.jpg"/>
   <title>Exception Review — Diya Mahapatra</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
@@ -39,14 +39,14 @@
     .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 64px; align-items: center; margin-top: 40px; }
 
     /* Framed stage, like a gallery wall for the prototype */
-    .stage { position: relative; aspect-ratio: 5 / 4; border: 1px solid #E3E2DE; background: #DDE5FF; view-transition-name: verc-stage; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; overflow: hidden; }
+    .stage { position: relative; aspect-ratio: 5 / 4; border: 1px solid #E3E2DE; background: #DDE5FF; view-transition-name: er-stage; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; overflow: hidden; }
     .screen { width: 84%; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #F5F5F2; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 18px 50px rgba(20,24,36,.16); }
     .screen iframe { width: 100%; height: 100%; border: 0; display: block; }
 
     .info { opacity: 0; transform: translateY(10px); animation: in .8s .18s var(--ease) forwards; }
     @keyframes in { to { opacity: 1; transform: none; } }
     @view-transition { navigation: auto; }
-    ::view-transition-group(verc-stage) { animation-duration: 0.55s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+    ::view-transition-group(er-stage) { animation-duration: 0.55s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
     .info h1 { font-size: 28px; font-weight: 500; letter-spacing: -0.02em; }
     .date { margin-top: 10px; color: var(--gray); font-size: 15px; }
     .desc { margin-top: 28px; color: #3F434B; font-size: 15px; line-height: 1.6; }
@@ -76,7 +76,7 @@
 
     <div class="layout">
       <div class="stage">
-        <div class="screen"><iframe src="/verc-prototype" title="Interactive prototype: Verc exception review screen" loading="lazy"></iframe></div>
+        <div class="screen"><iframe src="/exception-review-prototype" title="Interactive prototype: exception review screen" loading="lazy"></iframe></div>
       </div>
 
       <div class="info">
