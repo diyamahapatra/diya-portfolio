@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Verc Exception Review — prototype</title>
+<meta name="robots" content="noindex"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #F5F5F2;
+    --surface: #FFFFFF;
+    --ink: #15171C;
+    --ink-2: #4A4F5A;
+    --ink-3: #8A8F99;
+    --line: #E7E6E1;
+    --line-2: #EFEEEA;
+    --accent: #2F4BD8;
+    --accent-soft: #EEF1FD;
+    --amber: #A86412;
+    --amber-soft: #FDF4E6;
+    --amber-line: #F0D3A6;
+    --red: #B93A2A;
+    --red-soft: #FCEDEA;
+    --green: #1E7A4C;
+    --green-soft: #E8F5EE;
+    --hl: #FFF1B8;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  html, body { height: 100%; background: var(--bg); overflow: hidden; }
+  body { font-family: 'Inter', system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; font-size: 13px; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  input, textarea { font: inherit; color: inherit; }
+
+  /* The app is designed at 1280 x 800 and scaled to fit whatever frame it sits in. */
+  #stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 800px; transform-origin: center center; }
+  .app { display: grid; grid-template-columns: 212px 1fr; height: 100%; background: var(--bg); overflow: hidden; }
+
+  /* ── Sidebar ── */
+  .side { background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 18px 12px; }
+  .brand { display: flex; align-items: center; gap: 9px; padding: 2px 8px 20px; font-weight: 600; font-size: 16px; letter-spacing: -0.01em; }
+  .brand-mark { width: 22px; height: 22px; border-radius: 6px; background: var(--ink); display: grid; place-items: center; }
+  .brand-mark svg { width: 12px; height: 12px; }
+  .nav-label { font-size: 11px; color: var(--ink-3); padding: 14px 8px 6px; letter-spacing: 0.02em; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 7px; color: var(--ink-2); font-weight: 500; }
+  .nav-item svg { width: 15px; height: 15px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; }
+  .nav-item.active { background: var(--bg); color: var(--ink); }
+  .nav-item .count { margin-left: auto; font-size: 11px; font-weight: 600; background: var(--ink); color: #fff; border-radius: 999px; padding: 1px 7px; min-width: 22px; text-align: center; transition: transform .4s var(--ease); }
+  .nav-item .count.bump { transform: scale(1.25); }
+  .side-foot { margin-top: auto; display: flex; align-items: center; gap: 9px; padding: 10px 8px 0; border-top: 1px solid var(--line-2); }
+  .avatar { width: 26px; height: 26px; border-radius: 50%; background: #DCE2F7; color: var(--accent); display: grid; place-items: center; font-size: 11px; font-weight: 600; }
+  .side-foot .who { font-size: 12px; font-weight: 500; line-height: 1.25; }
+  .side-foot .who span { display: block; color: var(--ink-3); font-weight: 400; font-size: 11px; }
+
+  /* ── Main ── */
+  .main { display: flex; flex-direction: column; min-width: 0; }
+  .topbar { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--line); background: var(--surface); }
+  .crumb { color: var(--ink-3); }
+  .crumb-sep { color: #C9CCD2; }
+  .file { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .file svg { width: 14px; height: 14px; stroke: var(--ink-2); fill: none; stroke-width: 1.6; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500; padding: 3px 9px 3px 8px; border-radius: 999px; transition: background .4s, color .4s; }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pill.warn { background: var(--amber-soft); color: var(--amber); }
+  .pill.ok { background: var(--green-soft); color: var(--green); }
+  .pager { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .pager b { color: var(--ink); font-weight: 500; }
+  .icon-btn { width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 8px; display: grid; place-items: center; background: var(--surface); transition: background .2s; }
+  .icon-btn:hover { background: var(--bg); }
+  .icon-btn svg { width: 14px; height: 14px; stroke: var(--ink-2); fill: none; stroke-width: 1.8; }
+
+  .content { flex: 1; padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 16px; min-height: 0; position: relative; }
+
+  /* Alert: a thin rule and plain language, not a slab of colour */
+  .alert { display: flex; gap: 14px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--amber); border-radius: 10px; padding: 14px 18px; transition: border-color .5s; }
+  .alert-icon { width: 28px; height: 28px; border-radius: 8px; background: var(--amber-soft); display: grid; place-items: center; flex: none; transition: background .5s; }
+  .alert-icon svg { width: 15px; height: 15px; stroke: var(--amber); fill: none; stroke-width: 1.8; transition: stroke .5s; }
+  .alert h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.005em; margin-bottom: 3px; }
+  .alert p { color: var(--ink-2); line-height: 1.5; max-width: 760px; }
+  .alert .rec { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); background: var(--accent-soft); border-radius: 8px; padding: 8px 12px; max-width: 300px; line-height: 1.4; flex: none; }
+  .alert .rec svg { width: 14px; height: 14px; stroke: var(--accent); fill: none; stroke-width: 1.8; flex: none; }
+  .alert.resolved { border-left-color: var(--green); }
+  .alert.resolved .alert-icon { background: var(--green-soft); }
+  .alert.resolved .alert-icon svg { stroke: var(--green); }
+
+  .cols { flex: 1; display: grid; grid-template-columns: 300px 1fr 316px; gap: 16px; min-height: 0; transition: grid-template-columns .6s var(--ease); }
+  .cols.comparing { grid-template-columns: 236px 1fr 316px; }
+  .cols.comparing .conf { opacity: 0; width: 0; padding: 0; margin: 0; }
+  .conf, .flag { transition: opacity .3s, width .4s, padding .4s; overflow: hidden; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .panel-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line-2); font-weight: 600; font-size: 12.5px; }
+  .panel-head .sub { margin-left: auto; font-weight: 400; color: var(--ink-3); font-size: 11.5px; }
+
+  /* ── Source document ── */
+  .doc-wrap { flex: 1; background: #F0EFEB; padding: 16px; overflow: hidden; }
+  .paper { background: #FFFEFB; height: 100%; border-radius: 4px; box-shadow: 0 1px 2px rgba(20,20,20,.06), 0 6px 18px rgba(20,20,20,.06); padding: 22px 22px 18px; font-family: 'Lora', Georgia, serif; font-size: 11.5px; line-height: 1.75; color: #2A2C31; position: relative; }
+  .paper h2 { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-align: center; margin: 22px 0 14px; }
+  .paper p { margin-bottom: 10px; }
+  .paper .sig { margin-top: 18px; display: flex; justify-content: space-between; gap: 16px; font-size: 10.5px; color: #6A6E77; }
+  .paper .sig div { flex: 1; border-top: 1px solid #C9C7C0; padding-top: 5px; }
+  .paper .stamp { position: absolute; right: 16px; top: 14px; font-family: 'Inter', sans-serif; font-size: 9.5px; color: var(--ink-3); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; background: #fff; }
+  .x { background: var(--hl); border-radius: 3px; padding: 0 2px; margin: 0 -2px; transition: background .25s, box-shadow .25s; }
+  .x.bad { background: var(--red-soft); color: var(--red); box-shadow: inset 0 -1.5px 0 rgba(185,58,42,.45); }
+  .x.lit { background: #FFE27A; box-shadow: 0 0 0 3px rgba(255,214,90,.45); }
+  .x.bad.lit { background: #F9D7D1; box-shadow: 0 0 0 3px rgba(185,58,42,.18); }
+  .doc-legend { display: flex; gap: 14px; padding: 10px 16px; border-top: 1px solid var(--line-2); font-size: 11px; color: var(--ink-3); }
+  .doc-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+  /* ── Extracted data ── */
+  .fields { flex: 1; overflow: hidden; padding: 4px 0 8px; }
+  .group-label { font-size: 11px; color: var(--ink-3); padding: 12px 16px 6px; display: flex; align-items: center; gap: 8px; }
+  .group-label::after { content: ""; flex: 1; height: 1px; background: var(--line-2); }
+  .row { display: grid; grid-template-columns: 112px 1fr 0fr; align-items: center; gap: 0 12px; padding: 9px 16px; position: relative; transition: background .2s, grid-template-columns .55s var(--ease); cursor: default; }
+  .cols.comparing .row { grid-template-columns: 78px 1fr 1.2fr; }
+  .row:hover, .row.lit { background: #FAFAF8; }
+  .row .k { color: var(--ink-3); font-size: 12px; }
+  .row .v { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 500; }
+  .row .v .val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .conf { margin-left: auto; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--green); background: var(--green-soft); border-radius: 5px; padding: 2px 6px; flex: none; }
+  .conf.mid { color: var(--amber); background: var(--amber-soft); }
+  .flag { margin-left: auto; font-size: 10.5px; font-weight: 600; color: var(--red); background: var(--red-soft); border-radius: 5px; padding: 2px 6px; flex: none; }
+  .row.attention { background: #FFFBFA; }
+  .row.attention::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--red); }
+  .row .rec-v { overflow: hidden; white-space: nowrap; display: flex; align-items: center; gap: 6px; opacity: 0; transform: translateX(8px); transition: opacity .35s .15s, transform .45s .15s var(--ease); font-weight: 500; color: var(--ink-2); font-size: 12.5px; }
+  .cols.comparing .row .rec-v { opacity: 1; transform: none; }
+  .cols.comparing .flag { display: none; }
+  .rec-v .mk { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .rec-v .mk svg { width: 9px; height: 9px; fill: none; stroke-width: 2.4; }
+  .rec-v .mk.y { background: var(--green-soft); } .rec-v .mk.y svg { stroke: var(--green); }
+  .rec-v .mk.n { background: var(--red-soft); } .rec-v .mk.n svg { stroke: var(--red); }
+  .rec-v .mk.d { background: var(--amber-soft); } .rec-v .mk.d svg { stroke: var(--amber); }
+  .col-heads { display: grid; grid-template-columns: 112px 1fr 0fr; gap: 0 12px; padding: 10px 16px 0; font-size: 11px; color: var(--ink-3); transition: grid-template-columns .55s var(--ease); }
+  .cols.comparing .col-heads { grid-template-columns: 78px 1fr 1.2fr; }
+  .col-heads span:last-child { overflow: hidden; white-space: nowrap; opacity: 0; transition: opacity .3s .2s; }
+  .cols.comparing .col-heads span:last-child { opacity: 1; }
+  .diff-note { margin: 8px 16px 0; font-size: 11.5px; line-height: 1.5; color: var(--ink-2); background: var(--amber-soft); border-radius: 8px; padding: 0 12px; max-height: 0; overflow: hidden; opacity: 0; transition: max-height .5s var(--ease), opacity .3s, padding .5s var(--ease); }
+  .cols.comparing .diff-note { max-height: 80px; opacity: 1; padding: 9px 12px; }
+  .diff-note b { font-weight: 600; color: var(--ink); }
+  .diff-note code { white-space: nowrap; font-family: ui-monospace, Menlo, monospace; font-size: 11px; background: rgba(255,255,255,.7); padding: 0 4px; border-radius: 4px; }
+
+  /* ── Actions column: three views that slide ── */
+  .actions { position: relative; }
+  .views { flex: 1; position: relative; overflow: hidden; overflow: clip; }
+  .view { position: absolute; inset: 0; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; transition: transform .5s var(--ease), opacity .35s; overflow: hidden; overflow: clip; }
+  .view.off-right { transform: translateX(104%); opacity: 0; pointer-events: none; }
+  .view.off-left { transform: translateX(-30%); opacity: 0; pointer-events: none; }
+
+  .opt { width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; display: flex; align-items: center; gap: 11px; transition: border-color .2s, background .2s, transform .2s var(--ease), box-shadow .2s; background: var(--surface); position: relative; }
+  .opt:hover { border-color: #CFCFCA; background: #FCFCFB; }
+  .opt:active { transform: scale(.985); }
+  .opt .ic { width: 30px; height: 30px; border-radius: 8px; background: var(--bg); display: grid; place-items: center; flex: none; }
+  .opt .ic svg { width: 15px; height: 15px; stroke: var(--ink-2); fill: none; stroke-width: 1.7; }
+  .opt .t { font-weight: 500; line-height: 1.3; }
+  .opt .d { display: block; color: var(--ink-3); font-weight: 400; font-size: 11.5px; margin-top: 1px; }
+  .opt .chev { margin-left: auto; width: 14px; height: 14px; stroke: #B5B8BF; fill: none; stroke-width: 1.8; flex: none; }
+  .opt.recommended { border-color: #C9D1F7; background: #FBFCFF; }
+  .opt.recommended .ic { background: var(--accent-soft); }
+  .opt.recommended .ic svg { stroke: var(--accent); }
+  .tag { font-size: 10px; font-weight: 600; letter-spacing: .02em; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 1px; }
+  .opt.recommended.pulse::after { content: ""; position: absolute; inset: -1px; border-radius: 10px; border: 1.5px solid var(--accent); animation: pulse 2.2s var(--ease) infinite; pointer-events: none; }
+  @keyframes pulse { 0% { opacity: .7; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.04); } }
+  .opt.danger .ic svg { stroke: var(--ink-2); }
+  .view-foot { margin-top: auto; font-size: 11px; color: var(--ink-3); line-height: 1.5; }
+
+  .back { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-3); font-size: 12px; align-self: flex-start; margin-bottom: 2px; transition: color .2s; }
+  .back:hover { color: var(--ink); }
+  .back svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+  .view h3 { font-size: 13px; font-weight: 600; }
+  .search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; background: var(--bg); color: var(--ink-2); font-size: 12px; }
+  .search svg { width: 14px; height: 14px; stroke: var(--ink-3); fill: none; stroke-width: 1.8; flex: none; }
+  .search .chip { background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; font-size: 11px; white-space: nowrap; }
+  .meta { font-size: 11px; color: var(--ink-3); display: flex; justify-content: space-between; }
+
+  .cand { width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; background: var(--surface); transition: border-color .2s, box-shadow .25s, opacity .4s, transform .5s var(--ease); display: block; position: relative; }
+  .cand:hover { border-color: #CFCFCA; }
+  .cand.sel { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(47,75,216,.12); }
+  .cand.dim { opacity: .45; }
+  .cand-top { display: flex; align-items: center; gap: 8px; }
+  .cand-name { font-weight: 600; }
+  .cand-id { color: var(--ink-3); font-size: 11.5px; margin-top: 1px; }
+  .score { margin-left: auto; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .score.hi { color: var(--green); } .score.lo { color: var(--ink-3); }
+  .radio { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #C4C7CE; flex: none; display: grid; place-items: center; transition: border-color .2s; }
+  .radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); transform: scale(0); transition: transform .3s var(--ease); }
+  .cand.sel .radio { border-color: var(--accent); }
+  .cand.sel .radio::after { transform: scale(1); }
+  .checks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 9px; }
+  .ck { font-size: 10.5px; font-weight: 500; border-radius: 5px; padding: 2px 6px; display: inline-flex; align-items: center; gap: 4px; }
+  .ck svg { width: 9px; height: 9px; fill: none; stroke-width: 2.4; }
+  .ck.y { background: var(--green-soft); color: var(--green); } .ck.y svg { stroke: var(--green); }
+  .ck.n { background: var(--red-soft); color: var(--red); } .ck.n svg { stroke: var(--red); }
+  .ck.d { background: var(--amber-soft); color: var(--amber); } .ck.d svg { stroke: var(--amber); }
+
+  .skeleton { border: 1px solid var(--line-2); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .sk { height: 9px; border-radius: 5px; background: linear-gradient(90deg, #EFEEEA 0%, #F7F6F3 50%, #EFEEEA 100%); background-size: 200% 100%; animation: shimmer 1.1s linear infinite; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  .stagger > * { opacity: 0; transform: translateY(8px); animation: rise .5s var(--ease) forwards; }
+  .stagger > *:nth-child(2) { animation-delay: .08s; } .stagger > *:nth-child(3) { animation-delay: .16s; }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+
+  .reason { display: flex; flex-direction: column; gap: 6px; }
+  .reason label { font-size: 11.5px; font-weight: 500; color: var(--ink-2); display: flex; justify-content: space-between; }
+  .reason label span { color: var(--ink-3); font-weight: 400; }
+  .reason label span.req { color: var(--red); }
+  .reason textarea { resize: none; height: 54px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; font-size: 12px; line-height: 1.45; outline: none; transition: border-color .2s, box-shadow .2s; background: var(--surface); }
+  .reason textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(47,75,216,.12); }
+  .quick { display: flex; flex-wrap: wrap; gap: 4px; }
+  .quick button { font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--ink-2); transition: background .2s, border-color .2s; }
+  .quick button:hover { background: var(--bg); border-color: #D6D6D1; }
+
+  .primary { width: 100%; height: 38px; border-radius: 9px; background: var(--ink); color: #fff; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background .2s, opacity .2s, transform .15s; position: relative; overflow: hidden; }
+  .primary:hover { background: #2A2E37; }
+  .primary:active { transform: scale(.985); }
+  .primary:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+  .primary.green { background: var(--green); }
+  .primary .spin { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .primary svg { width: 15px; height: 15px; stroke: #fff; fill: none; stroke-width: 2.2; }
+  .audit { font-size: 11px; color: var(--ink-3); text-align: center; }
+
+  /* ── Toast ── */
+  .toast { position: absolute; left: 50%; bottom: 22px; transform: translate(-50%, 24px); opacity: 0; pointer-events: none; background: var(--ink); color: #fff; border-radius: 11px; padding: 10px 10px 10px 14px; display: flex; align-items: center; gap: 12px; box-shadow: 0 10px 30px rgba(10,12,20,.25); transition: transform .5s var(--ease), opacity .3s; z-index: 5; white-space: nowrap; }
+  .toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+  .toast .ok { width: 20px; height: 20px; border-radius: 50%; background: #2E9A63; display: grid; place-items: center; }
+  .toast .ok svg { width: 11px; height: 11px; stroke: #fff; fill: none; stroke-width: 2.6; }
+  .toast .tsub { color: #A9AEB9; }
+  .toast button { color: #fff; font-weight: 500; padding: 5px 10px; border-radius: 7px; background: rgba(255,255,255,.1); }
+  .toast button:hover { background: rgba(255,255,255,.18); }
+
+  /* ── Next-up state after resolving ── */
+  .done { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .5s; }
+  .done.show { opacity: 1; pointer-events: auto; }
+  .done-card { width: 440px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 26px; text-align: center; transform: translateY(10px) scale(.98); transition: transform .6s var(--ease); }
+  .done.show .done-card { transform: none; }
+  .done-badge { width: 44px; height: 44px; border-radius: 50%; background: var(--green-soft); display: grid; place-items: center; margin: 0 auto 14px; }
+  .done-badge svg { width: 22px; height: 22px; stroke: var(--green); fill: none; stroke-width: 2.2; stroke-dasharray: 30; stroke-dashoffset: 30; }
+  .done.show .done-badge svg { animation: draw .6s .25s var(--ease) forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .done h2 { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+  .done p { color: var(--ink-2); line-height: 1.55; }
+  .next { margin: 18px 0 16px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; }
+  .next .nf { font-weight: 600; }
+  .next .nd { color: var(--ink-3); font-size: 11.5px; margin-top: 2px; }
+  .next .pill { margin-left: auto; }
+  .done-actions { display: flex; gap: 8px; }
+  .done-actions button { flex: 1; height: 36px; border-radius: 9px; font-weight: 500; }
+  .btn-ghost { border: 1px solid var(--line); }
+  .btn-ghost:hover { background: var(--bg); }
+  .btn-dark { background: var(--ink); color: #fff; }
+
+  /* Demo mode (?demo): a cursor plays the flow on a loop, for the portfolio thumbnail */
+  .demo-cursor { position: absolute; left: 0; top: 0; width: 22px; height: 22px; z-index: 50; pointer-events: none; transition: transform .75s cubic-bezier(.45, 0, .2, 1); filter: drop-shadow(0 2px 3px rgba(0,0,0,.25)); }
+  .demo-cursor svg { display: block; width: 100%; height: 100%; transform-origin: 3px 2px; transition: transform .15s; }
+  .demo-cursor.press svg { transform: scale(.8); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+<div class="app">
+
+  <aside class="side">
+    <div class="brand"><span class="brand-mark"><svg viewBox="0 0 12 12"><path d="M2 2.5l4 7 4-7" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verc</div>
+    <div class="nav-item"><svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z M2.5 6.5h11"/></svg>Call dashboard</div>
+    <div class="nav-item"><svg viewBox="0 0 16 16"><rect x="6" y="2" width="4" height="8" rx="2"/><path d="M3.5 8a4.5 4.5 0 009 0M8 12.5V14"/></svg>Voice assistant</div>
+    <div class="nav-label">Power of attorney</div>
+    <div class="nav-item active"><svg viewBox="0 0 16 16"><path d="M8 2.5l6 10.5H2z M8 6.5v3 M8 11.2v.1"/></svg>Exceptions<span class="count" id="count">12</span></div>
+    <div class="nav-item"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M5.6 8.1l1.7 1.7 3.2-3.4"/></svg>Completed</div>
+    <div class="side-foot"><span class="avatar">JR</span><div class="who">Jordan Reyes<span>Compliance ops</span></div></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <span class="crumb">Exceptions</span><span class="crumb-sep">/</span>
+      <span class="file"><svg viewBox="0 0 16 16"><path d="M4 1.8h5.2L12.5 5v9.2H4z M9 2v3.2h3.3"/></svg><span id="fileName">POA_Williams_2026.pdf</span></span>
+      <span class="pill warn" id="statusPill">No consumer match</span>
+      <div class="pager"><span><b id="pos">1</b> of 12</span>
+        <button class="icon-btn" aria-label="Previous exception"><svg viewBox="0 0 16 16"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></button>
+        <button class="icon-btn" aria-label="Next exception"><svg viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
+      </div>
+    </header>
+
+    <section class="content">
+      <div class="alert" id="alert">
+        <span class="alert-icon"><svg viewBox="0 0 16 16" id="alertSvg"><path d="M8 2.5l6 10.5H2z M8 6.5v3 M8 11.2v.1"/></svg></span>
+        <div>
+          <h1 id="alertTitle">No consumer match found</h1>
+          <p id="alertBody">The document was read successfully, but its account reference doesn’t match any record. Find the right consumer, or create a new record, to resume the workflow.</p>
+        </div>
+        <div class="rec" id="alertRec"><svg viewBox="0 0 16 16"><path d="M8 1.8l1.6 3.9 4.1.4-3.1 2.7.9 4.1L8 10.8l-3.5 2.1.9-4.1L2.3 6.1l4.1-.4z"/></svg>Search by SSN and date of birth before creating a new record.</div>
+      </div>
+
+      <div class="cols" id="cols">
+        <!-- Source document: always visible, so the AI is never trusted blind -->
+        <div class="panel">
+          <div class="panel-head">Original document<span class="sub">Page 1 of 2</span></div>
+          <div class="doc-wrap">
+            <div class="paper">
+              <span class="stamp">Received Nov 18, 2026</span>
+              <h2>POWER OF ATTORNEY</h2>
+              <p>I, <span class="x" data-f="name">Marcus J. Williams</span>, born <span class="x" data-f="dob">08/14/1979</span>, currently residing at <span class="x" data-f="addr">4421 Oak Street, Berkeley, CA 94704</span>, hereby appoint <span class="x" data-f="agent">Sandra Williams</span> as my attorney-in-fact.</p>
+              <p>SSN: <span class="x" data-f="ssn">***-**-1234</span><br/>Account ref: <span class="x bad" data-f="acct">MJW-2291-Br</span></p>
+              <p>Effective <span class="x" data-f="eff">March 15, 2026</span>. This authority covers debt settlement, attorney representation, and payment agreements.</p>
+              <div class="sig"><div>Principal signature</div><div>Date</div></div>
+            </div>
+          </div>
+          <div class="doc-legend"><span><i style="background:var(--hl)"></i>Extracted by AI</span><span><i style="background:var(--red-soft);box-shadow:inset 0 -1.5px 0 rgba(185,58,42,.45)"></i>Needs review</span></div>
+        </div>
+
+        <!-- Extracted data: problems first, high-confidence fields quieter -->
+        <div class="panel">
+          <div class="panel-head">Extracted data<span class="sub" id="fieldsSub">Hover a field to find it in the document</span></div>
+          <div class="fields">
+            <div class="col-heads"><span>Field</span><span>From document</span><span>In matched record</span></div>
+            <div class="group-label">Needs your review</div>
+            <div class="row attention" data-f="acct"><span class="k">Account ref</span><span class="v"><span class="val">MJW-2291-Br</span><span class="flag">No match</span></span><span class="rec-v"><span class="mk d"><svg viewBox="0 0 10 10"><path d="M2 5h6"/></svg></span>MJW-2291-B</span></div>
+            <div class="diff-note"><b>Likely a typo on the form.</b> The record’s ref is <code>MJW-2291-B</code>; the document adds an “r”. Every identity field matches.</div>
+            <div class="group-label">High confidence</div>
+            <div class="row" data-f="name"><span class="k">Principal</span><span class="v"><span class="val">Marcus J. Williams</span><span class="conf">98%</span></span><span class="rec-v"><span class="mk y"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4"/></svg></span>Marcus James Williams</span></div>
+            <div class="row" data-f="dob"><span class="k">Date of birth</span><span class="v"><span class="val">Aug 14, 1979</span><span class="conf">97%</span></span><span class="rec-v"><span class="mk y"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4"/></svg></span>Aug 14, 1979</span></div>
+            <div class="row" data-f="ssn"><span class="k">SSN</span><span class="v"><span class="val">•••-••-1234</span><span class="conf">97%</span></span><span class="rec-v"><span class="mk y"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4"/></svg></span>•••-••-1234</span></div>
+            <div class="row" data-f="addr"><span class="k">Address</span><span class="v"><span class="val">4421 Oak St, Berkeley</span><span class="conf">95%</span></span><span class="rec-v"><span class="mk y"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4"/></svg></span>4421 Oak St, Berkeley</span></div>
+            <div class="row" data-f="agent"><span class="k">Agent</span><span class="v"><span class="val">Sandra Williams</span><span class="conf mid">89%</span></span><span class="rec-v" style="color:var(--ink-3)">New to record</span></div>
+            <div class="row" data-f="eff"><span class="k">Effective</span><span class="v"><span class="val">Mar 15, 2026</span><span class="conf">97%</span></span><span class="rec-v" style="color:var(--ink-3)">New to record</span></div>
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="panel actions">
+          <div class="panel-head" id="actionsHead">Resolve exception</div>
+          <div class="views">
+            <div class="view" id="vChoose">
+              <button class="opt recommended pulse" id="optSearch"><span class="ic"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/></svg></span><span><span class="t">Search records<span class="tag">Recommended</span></span><span class="d">Match by SSN, date of birth, name</span></span><svg class="chev" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
+              <button class="opt" data-act="create"><span class="ic"><svg viewBox="0 0 16 16"><circle cx="6.5" cy="5.5" r="2.8"/><path d="M1.8 13.5c.6-2.4 2.4-3.6 4.7-3.6 1 0 1.9.2 2.6.6M12.5 9v5M10 11.5h5"/></svg></span><span><span class="t">Create new consumer</span><span class="d">Only if no record exists</span></span><svg class="chev" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
+              <button class="opt" data-act="escalate"><span class="ic"><svg viewBox="0 0 16 16"><path d="M8 13.5V3M4 6.5L8 2.5l4 4"/></svg></span><span><span class="t">Escalate to compliance</span><span class="d">Hand off with your notes</span></span><svg class="chev" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
+              <button class="opt" data-act="defer"><span class="ic"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/></svg></span><span><span class="t">Defer</span><span class="d">Keep in queue, review later</span></span><svg class="chev" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
+              <p class="view-foot">Every action is logged with your name and reason, and can be undone before the record syncs downstream.</p>
+            </div>
+
+            <div class="view off-right" id="vSearch">
+              <button class="back" data-back><svg viewBox="0 0 16 16"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>All actions</button>
+              <div class="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/></svg><span class="chip">SSN ••1234</span><span class="chip">DOB 08/14/1979</span><span class="chip">+ name</span></div>
+              <div class="meta"><span id="searchMeta">Searching records…</span><span id="searchTime"></span></div>
+              <div id="results" style="display:flex;flex-direction:column;gap:8px"></div>
+              <div class="reason" id="reasonBox" style="margin-top:auto;opacity:0;transition:opacity .4s">
+                <label for="reason">Note for the audit log <span>Optional</span></label>
+                <textarea id="reason" placeholder="Why is this the right record?"></textarea>
+                <div class="quick"><button data-q="Identity fields match; account ref typo on form.">Typo on form</button><button data-q="Verified against prior correspondence.">Verified elsewhere</button></div>
+              </div>
+              <button class="primary" id="resolve" disabled>Link record &amp; resume workflow</button>
+            </div>
+
+            <div class="view off-right" id="vReason">
+              <button class="back" data-back><svg viewBox="0 0 16 16"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>All actions</button>
+              <h3 id="rTitle">Escalate to compliance</h3>
+              <p style="color:var(--ink-2);line-height:1.5" id="rBody"></p>
+              <div class="reason" style="margin-top:6px">
+                <label for="reason2">Reason <span class="req" id="rReq">Required</span></label>
+                <textarea id="reason2" placeholder="What should the next person know?" style="height:92px"></textarea>
+              </div>
+              <button class="primary" id="resolve2" disabled style="margin-top:auto">Escalate</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="toast" id="toast"><span class="ok"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span><span id="toastText">Linked to Marcus James Williams</span><span class="tsub" id="toastSub">Workflow resumed</span><button id="undo">Undo</button></div>
+
+      <div class="done" id="done">
+        <div class="done-card">
+          <div class="done-badge"><svg viewBox="0 0 24 24"><path d="M5.5 12.5l4.2 4.2 8.8-9.4"/></svg></div>
+          <h2 id="doneTitle">Exception resolved</h2>
+          <p id="doneBody">The POA is linked to Marcus James Williams and the workflow picked up where it stopped.</p>
+          <div class="next"><div><div class="nf">POA_Chen_2026.pdf</div><div class="nd">Next in queue · received 2h ago</div></div><span class="pill warn">Low confidence</span></div>
+          <div class="done-actions"><button class="btn-ghost" id="replay">Replay demo</button><button class="btn-dark" id="openNext">Open next</button></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</div>
+
+<script>
+(() => {
+  // Scale the fixed 1280 x 800 app to fit its frame (works standalone and inside an iframe).
+  const stage = document.getElementById('stage');
+  const fit = () => {
+    const s = Math.min(innerWidth / 1280, innerHeight / 800);
+    stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+  };
+  addEventListener('resize', fit); fit();
+
+  const $ = (id) => document.getElementById(id);
+  const cols = $('cols');
+  const views = { choose: $('vChoose'), search: $('vSearch'), reason: $('vReason') };
+  let current = 'choose';
+  let timers = [];
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+  const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+
+  // Cross-highlight: a field row and its source text light up together.
+  const lit = (f, on) => document.querySelectorAll(`[data-f="${f}"]`).forEach(el => el.classList.toggle('lit', on));
+  document.querySelectorAll('[data-f]').forEach(el => {
+    el.addEventListener('mouseenter', () => lit(el.dataset.f, true));
+    el.addEventListener('mouseleave', () => lit(el.dataset.f, false));
+  });
+
+  function show(name) {
+    if (name === current) return;
+    Object.entries(views).forEach(([k, v]) => {
+      v.classList.remove('off-left', 'off-right');
+      if (k === name) return;
+      v.classList.add(k === 'choose' ? 'off-left' : 'off-right');
+    });
+    current = name;
+  }
+
+  // ── Search flow ──
+  const candidates = [
+    { id: 'a', name: 'Marcus James Williams', ref: 'MJW-2291-B · Berkeley, CA', score: '4 of 5', hi: true,
+      checks: [['y','SSN'],['y','DOB'],['y','Name'],['y','Address'],['d','Account ref']] },
+    { id: 'b', name: 'Marcus T. Williams', ref: 'MTW-8830-K · Oakland, CA', score: '1 of 5', hi: false,
+      checks: [['n','SSN'],['n','DOB'],['y','Name'],['n','Address'],['n','Account ref']] },
+  ];
+  const mark = { y: '<path d="M2 5.2l2 2 4-4.4"/>', n: '<path d="M2.8 2.8l4.4 4.4M7.2 2.8L2.8 7.2"/>', d: '<path d="M2 5h6"/>' };
+  let selected = null;
+
+  function runSearch() {
+    show('search');
+    selected = null;
+    cols.classList.remove('comparing');
+    $('resolve').disabled = true;
+    $('reasonBox').style.opacity = 0;
+    $('searchMeta').textContent = 'Searching records…';
+    $('searchTime').textContent = '';
+    $('results').className = '';
+    $('results').innerHTML = '<div class="skeleton"><div class="sk" style="width:60%"></div><div class="sk" style="width:40%"></div><div class="sk" style="width:85%"></div></div><div class="skeleton"><div class="sk" style="width:50%"></div><div class="sk" style="width:35%"></div></div>';
+    later(() => {
+      $('searchMeta').textContent = '2 possible records';
+      $('searchTime').textContent = '0.4s';
+      $('results').className = 'stagger';
+      $('results').innerHTML = candidates.map(c => `
+        <button class="cand" data-id="${c.id}">
+          <div class="cand-top"><span class="radio"></span><span><div class="cand-name">${c.name}</div><div class="cand-id">${c.ref}</div></span><span class="score ${c.hi ? 'hi' : 'lo'}">${c.score}</span></div>
+          <div class="checks">${c.checks.map(([t, l]) => `<span class="ck ${t}"><svg viewBox="0 0 10 10">${mark[t]}</svg>${l}</span>`).join('')}</div>
+        </button>`).join('');
+      $('results').querySelectorAll('.cand').forEach(b => b.addEventListener('click', () => pick(b.dataset.id)));
+    }, 900);
+  }
+
+  function pick(id) {
+    selected = id;
+    $('results').querySelectorAll('.cand').forEach(b => {
+      b.classList.toggle('sel', b.dataset.id === id);
+      b.classList.toggle('dim', b.dataset.id !== id);
+    });
+    const good = id === 'a';
+    cols.classList.toggle('comparing', good);
+    $('fieldsSub').textContent = good ? 'Comparing with Marcus James Williams' : 'Hover a field to find it in the document';
+    $('reasonBox').style.opacity = 1;
+    $('resolve').disabled = false;
+    $('resolve').textContent = good ? 'Link record & resume workflow' : 'Link anyway & resume workflow';
+  }
+
+  document.querySelectorAll('.quick button').forEach(b => b.addEventListener('click', () => { $('reason').value = b.dataset.q; $('reason').focus({ preventScroll: true }); }));
+
+  // ── Other actions: reason is required for anything that changes records or hands off ──
+  const other = {
+    create: { title: 'Create new consumer', body: 'Creates a new record from the extracted fields. Search first: duplicate records are the most expensive mistake to undo.', btn: 'Create record & resume', req: true, toast: 'New consumer record created' },
+    escalate: { title: 'Escalate to compliance', body: 'Sends this exception, the document and your note to the compliance queue. The workflow stays paused.', btn: 'Escalate', req: true, toast: 'Escalated to compliance' },
+    defer: { title: 'Defer', body: 'Keeps this exception in your queue. Nothing changes in the system of record.', btn: 'Defer for later', req: false, toast: 'Deferred · back in queue' },
+  };
+  let pendingAction = null;
+  document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
+    const a = other[b.dataset.act]; pendingAction = a;
+    $('rTitle').textContent = a.title; $('rBody').textContent = a.body;
+    $('resolve2').textContent = a.btn; $('reason2').value = '';
+    $('rReq').textContent = a.req ? 'Required' : 'Optional';
+    $('rReq').className = a.req ? 'req' : '';
+    $('resolve2').disabled = a.req;
+    show('reason');
+  }));
+  $('reason2').addEventListener('input', () => { $('resolve2').disabled = pendingAction.req && !$('reason2').value.trim(); });
+
+  $('optSearch').addEventListener('click', () => { $('optSearch').classList.remove('pulse'); runSearch(); });
+  document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { clearTimers(); cols.classList.remove('comparing'); $('fieldsSub').textContent = 'Hover a field to find it in the document'; show('choose'); }));
+
+  // ── Resolve → toast with undo → next item ──
+  function complete(btn, toastText, toastSub, doneTitle, doneBody) {
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span>Saving to system of record';
+    later(() => {
+      btn.classList.add('green');
+      btn.innerHTML = '<svg viewBox="0 0 16 16"><path d="M3.5 8.3l3 3 6-6.4"/></svg>Done';
+      $('statusPill').className = 'pill ok'; $('statusPill').textContent = 'Resolved';
+      $('alert').classList.add('resolved');
+      $('alertSvg').innerHTML = '<path d="M3.5 8.3l3 3 6-6.4"/>';
+      $('alertTitle').textContent = 'Resolved';
+      $('alertBody').textContent = toastSub === 'Workflow resumed' ? 'Workflow resumed. The record update is syncing downstream.' : toastSub + '.';
+      $('alertRec').style.visibility = 'hidden';
+      $('toastText').textContent = toastText; $('toastSub').textContent = toastSub;
+      $('toast').classList.add('show');
+      const c = $('count'); c.textContent = '11'; c.classList.add('bump'); later(() => c.classList.remove('bump'), 400);
+      btn.dataset.label = label;
+      later(() => {
+        $('toast').classList.remove('show');
+        $('doneTitle').textContent = doneTitle; $('doneBody').textContent = doneBody;
+        $('done').classList.add('show');
+        $('pos').textContent = '2';
+      }, 2600);
+    }, 1100);
+  }
+
+  $('resolve').addEventListener('click', () => {
+    const name = selected === 'a' ? 'Marcus James Williams' : 'Marcus T. Williams';
+    complete($('resolve'), `Linked to ${name}`, 'Workflow resumed', 'Exception resolved', `The POA is linked to ${name} and the workflow picked up where it stopped.`);
+  });
+  $('resolve2').addEventListener('click', () => {
+    const a = pendingAction;
+    complete($('resolve2'), a.toast, a === other.defer ? 'Moved to the end of the queue' : 'Logged with your note', a.title.replace('Escalate to compliance', 'Escalated') .replace('Create new consumer', 'Record created').replace('Defer', 'Deferred'), a.body);
+  });
+
+  function reset() {
+    clearTimers();
+    $('done').classList.remove('show');
+    $('toast').classList.remove('show');
+    $('statusPill').className = 'pill warn'; $('statusPill').textContent = 'No consumer match';
+    $('alert').classList.remove('resolved');
+    $('alertSvg').innerHTML = '<path d="M8 2.5l6 10.5H2z M8 6.5v3 M8 11.2v.1"/>';
+    $('alertTitle').textContent = 'No consumer match found';
+    $('alertBody').textContent = 'The document was read successfully, but its account reference doesn’t match any record. Find the right consumer, or create a new record, to resume the workflow.';
+    $('alertRec').style.visibility = '';
+    $('count').textContent = '12'; $('pos').textContent = '1';
+    ['resolve', 'resolve2'].forEach(id => { const b = $(id); b.classList.remove('green'); b.disabled = true; });
+    $('resolve').textContent = 'Link record & resume workflow';
+    $('reason').value = ''; $('reason2').value = '';
+    cols.classList.remove('comparing');
+    $('fieldsSub').textContent = 'Hover a field to find it in the document';
+    $('optSearch').classList.add('pulse');
+    show('choose');
+  }
+
+  // Undo: the edge case from research. A wrong match can be reverted before it syncs.
+  $('undo').addEventListener('click', () => {
+    clearTimers();
+    $('toast').classList.remove('show');
+    const wasSearch = current === 'search';
+    const keep = selected;
+    reset();
+    if (wasSearch) { runSearch(); later(() => pick(keep), 950); }
+  });
+
+  // Demo mode (?demo): plays search → pick → resolve on a loop, with a cursor.
+  if (/[?&]demo\b/.test(location.search) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const cur = document.createElement('div'); cur.className = 'demo-cursor';
+    cur.innerHTML = '<svg viewBox="0 0 20 20"><path d="M3 2l13 7.2-5.6 1.3L8 16z" fill="#15171C" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+    stage.appendChild(cur);
+    const place = (x, y) => { cur.style.transform = `translate(${x}px, ${y}px)`; };
+    place(780, 600);
+    const at = (el, fx = 0.5, fy = 0.5) => { const s = stage.getBoundingClientRect(), r = el.getBoundingClientRect(), k = s.width / 1280; return [(r.left - s.left + r.width * fx) / k, (r.top - s.top + r.height * fy) / k]; };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const moveTo = async (el, fx, fy, ms = 750) => { const [x, y] = at(el, fx, fy); cur.style.transitionDuration = ms + 'ms'; place(x, y); await wait(ms + 80); };
+    const press = async () => { cur.classList.add('press'); await wait(170); cur.classList.remove('press'); };
+    const q = s => document.querySelector(s);
+    (async () => {
+      for (;;) {
+        await wait(900);
+        await moveTo(q('.row[data-f="acct"]'), 0.3); lit('acct', true); await wait(1300); lit('acct', false);
+        await moveTo(q('.row[data-f="name"]'), 0.3, 0.5, 450); lit('name', true); await wait(900); lit('name', false);
+        await moveTo($('optSearch'), 0.4); await press(); $('optSearch').classList.remove('pulse'); runSearch();
+        await wait(1500);
+        const cand = q('.cand[data-id="a"]'); if (!cand) { reset(); continue; }
+        await moveTo(cand, 0.45, 0.3); await press(); pick('a');
+        await wait(1400);
+        const chip = q('.quick button'); await moveTo(chip); await press(); $('reason').value = chip.dataset.q;
+        await wait(700);
+        await moveTo($('resolve')); await press(); $('resolve').click();
+        await wait(1100 + 2600 + 2400);
+        reset();
+      }
+    })();
+  }
+  $('replay').addEventListener('click', reset);
+  $('openNext').addEventListener('click', reset);
+})();
+</script>
+</body>
+</html>
