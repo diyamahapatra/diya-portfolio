@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Order Flow — prototype</title>
+<meta name="robots" content="noindex"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&family=Inter:wght@400&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --ink: #15131F; --ink2: #3A3747; --gray: #6E6A80; --purple: #5B3FF0; --purple-soft: #EEEBFF;
+    --field: #F7F5FF; --surface: #F6F5F9; --line: #ECEAF2; --keypad: #E6E4EE;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  html, body { height: 100%; background: #fff; overflow: hidden; }
+  body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; user-select: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+  /* The phone is designed at 402 × 874 and scaled to fit its frame */
+  #stage { position: absolute; left: 50%; top: 50%; width: 402px; height: 874px; transform-origin: center; background: #fff; overflow: hidden; }
+
+  .status { position: absolute; left: 0; top: 0; width: 402px; height: 54px; }
+  .status .time { position: absolute; left: 44px; top: 18px; font-weight: 600; font-size: 17px; }
+  .status svg { position: absolute; right: 30px; top: 21px; }
+
+  .back { position: absolute; left: 24px; top: 62px; width: 44px; height: 44px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; transition: transform .15s; }
+  .back:active { transform: scale(.92); }
+  .pill { position: absolute; right: 24px; top: 65px; height: 38px; border-radius: 19px; background: var(--purple-soft); display: flex; align-items: center; gap: 6px; padding: 0 16px; font-weight: 500; font-size: 16px; transition: transform .15s, background .2s; }
+  .pill:active { transform: scale(.96); }
+  .title { position: absolute; left: 24px; top: 124px; font-weight: 600; font-size: 26px; letter-spacing: -0.01em; }
+  .ticker { position: absolute; left: 24px; top: 160px; font-size: 14px; color: var(--gray); }
+  .amount-label { position: absolute; left: 0; right: 0; top: 214px; text-align: center; font-size: 16px; color: var(--gray); }
+  .amount { position: absolute; left: 0; right: 0; top: 230px; text-align: center; font-weight: 600; font-size: 48px; letter-spacing: -0.02em; }
+  .amount-sub { position: absolute; left: 0; right: 0; top: 298px; text-align: center; font-size: 14px; color: var(--gray); transition: opacity .25s; }
+
+  /* body area swaps per order type */
+  .body { position: absolute; left: 24px; right: 24px; top: 340px; bottom: 0; }
+  .body.enter > * { animation: rise .45s var(--ease) both; }
+  .body.enter > *:nth-child(2) { animation-delay: .04s; } .body.enter > *:nth-child(3) { animation-delay: .08s; } .body.enter > *:nth-child(4) { animation-delay: .12s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+  .rows { margin-top: 4px; }
+  .row { width: 100%; height: 54px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); font-size: 16px; text-align: left; }
+  .row .k { color: var(--gray); }
+  .row .v { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+  .row .v svg { margin-right: 2px; }
+  button.row:active { background: #FAFAFC; }
+  .note { position: absolute; left: 0; right: 0; top: 360px; font-size: 14px; line-height: 20px; color: var(--ink2); }
+  .note a { display: inline-block; margin-top: 4px; color: var(--purple); font-weight: 600; cursor: pointer; }
+  .cta { position: absolute; left: 0; right: 0; top: 450px; height: 52px; border-radius: 26px; background: var(--purple); color: #fff; font-weight: 600; font-size: 16px; overflow: hidden; touch-action: none; transition: transform .15s; }
+  .cta .fill { position: absolute; inset: 0; background: rgba(255,255,255,.22); transform-origin: left; transform: scaleX(0); }
+  .cta span { position: relative; }
+  .cta.holding { transform: scale(.98); }
+
+  /* limit price field (editing) */
+  .field { width: 100%; height: 68px; border-radius: 14px; background: var(--field); border: 1.5px solid var(--purple); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .field .fk { font-weight: 500; font-size: 16px; }
+  .field .fs { font-size: 14px; color: var(--gray); margin-top: 2px; }
+  .field .fv { font-weight: 600; font-size: 22px; display: flex; align-items: center; gap: 2px; }
+  .field .fv.empty { color: #B9B6C6; }
+  .caret { width: 2px; height: 26px; border-radius: 1px; background: var(--purple); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* first-time explainer */
+  .explainer { position: absolute; left: 0; right: 0; top: 134px; border-radius: 16px; background: var(--surface); padding: 16px; }
+  .ex-top { display: flex; justify-content: space-between; align-items: center; }
+  .tag { font-weight: 600; font-size: 12px; letter-spacing: .04em; color: var(--purple); background: var(--purple-soft); border-radius: 8px; padding: 4px 10px; }
+  .gotit { font-size: 14px; color: var(--gray); }
+  .explainer svg { display: block; margin: 12px 0 8px; overflow: visible; }
+  .explainer p { font-size: 14px; line-height: 20px; }
+  .draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw 1.3s .15s var(--ease) forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .pop { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: pop .4s 1.3s var(--ease) forwards; }
+  @keyframes pop { to { transform: scale(1); } }
+  .fade-late { opacity: 0; animation: fade .5s 1.35s forwards; }
+  @keyframes fade { to { opacity: 1; } }
+
+  /* keypad */
+  .keypad { position: absolute; left: 0; right: 0; bottom: 0; height: 300px; background: var(--keypad); border-radius: 26px 26px 0 0; padding: 18px 8px 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 48px; gap: 8px 6px; transform: translateY(105%); transition: transform .45s var(--ease); z-index: 5; }
+  .keypad.up { transform: none; }
+  .key { background: #fff; border-radius: 8px; font-weight: 500; font-size: 22px; box-shadow: 0 1px 0 rgba(21,19,31,.12); transition: background .1s; display: grid; place-items: center; }
+  .key.flat { background: transparent; box-shadow: none; }
+  .key:active, .key.tap { background: #D3D0DE; }
+
+  /* order type sheet */
+  .scrim { position: absolute; inset: 0; background: rgba(21,19,31,.4); opacity: 0; pointer-events: none; transition: opacity .35s; z-index: 8; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 536px; background: #fff; border-radius: 26px 26px 0 0; padding: 0 24px; transform: translateY(102%); transition: transform .5s var(--ease); z-index: 9; }
+  .sheet.on { transform: none; }
+  .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--line); margin: 10px auto 17px; }
+  .sheet h2 { font-weight: 600; font-size: 26px; letter-spacing: -0.01em; }
+  .sheet .sub { font-size: 14px; color: var(--gray); margin-top: 6px; }
+  .sec { font-weight: 600; font-size: 12px; letter-spacing: .06em; color: var(--gray); margin: 20px 0 9px; }
+  .opt { width: 100%; display: flex; align-items: flex-start; gap: 14px; text-align: left; padding: 0 0 14px; }
+  .opt .th { width: 56px; height: 42px; border-radius: 10px; background: var(--surface); flex: none; margin-top: 2px; }
+  .opt .tx { flex: 1; }
+  .opt .t { font-weight: 500; font-size: 16px; }
+  .opt .d { font-size: 14px; line-height: 20px; color: var(--gray); margin-top: 2px; }
+  .radio { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid #C9C6D6; flex: none; margin-top: 11px; display: grid; place-items: center; transition: background .2s, border-color .2s; }
+  .radio svg { opacity: 0; transform: scale(.5); transition: opacity .2s, transform .25s var(--ease); }
+  .opt.sel .radio { background: var(--purple); border-color: var(--purple); }
+  .opt.sel .radio svg { opacity: 1; transform: none; }
+
+  /* success */
+  .done { position: absolute; inset: 0; background: #fff; z-index: 12; transform: translateX(100%); transition: transform .5s var(--ease); }
+  .done.on { transform: none; }
+  .badge { position: absolute; left: 153px; top: 150px; width: 96px; height: 96px; border-radius: 50%; background: var(--purple-soft); display: grid; place-items: center; transform: scale(.6); opacity: 0; }
+  .done.on .badge { animation: badge .55s .15s var(--ease) forwards; }
+  @keyframes badge { to { transform: none; opacity: 1; } }
+  .badge i { width: 78px; height: 78px; border-radius: 50%; background: var(--purple); display: grid; place-items: center; }
+  .badge path { stroke-dasharray: 40; stroke-dashoffset: 40; }
+  .done.on .badge path { animation: check .45s .5s var(--ease) forwards; }
+  @keyframes check { to { stroke-dashoffset: 0; } }
+  .done h3 { position: absolute; left: 0; right: 0; top: 270px; text-align: center; font-weight: 600; font-size: 26px; letter-spacing: -0.01em; }
+  .done .dsub { position: absolute; left: 30px; right: 30px; top: 310px; text-align: center; font-size: 16px; line-height: 22px; color: var(--gray); }
+  .done .rows { position: absolute; left: 24px; right: 24px; top: 380px; }
+  .done .cta { left: 24px; right: 24px; top: 740px; }
+  .view { position: absolute; left: 0; right: 0; top: 806px; text-align: center; color: var(--purple); font-weight: 500; font-size: 16px; }
+
+  /* demo cursor: a soft, see-through touch point */
+  .touch { position: absolute; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(21,19,31,.16); border: 1.5px solid rgba(255,255,255,.75); box-shadow: 0 2px 10px rgba(21,19,31,.12); z-index: 50; pointer-events: none; transition: transform .7s cubic-bezier(.45, 0, .2, 1), background .15s; }
+  .touch.press { background: rgba(21,19,31,.28); }
+  .touch::after { content: ""; position: absolute; inset: -1.5px; border-radius: 50%; border: 2px solid rgba(91,63,240,.5); opacity: 0; transform: scale(1); }
+  .touch.press::after { animation: ripple .5s ease-out; }
+  @keyframes ripple { from { opacity: 1; transform: scale(.9); } to { opacity: 0; transform: scale(1.7); } }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="status"><span class="time">9:41</span>
+    <svg width="72" height="13" viewBox="0 0 72 13" fill="#15131F"><rect x="0" y="8" width="3" height="5" rx="1"/><rect x="5" y="5.5" width="3" height="7.5" rx="1"/><rect x="10" y="3" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="13" rx="1"/><path d="M33 3.2c2.3 0 4.4.9 6 2.4l1.2-1.3A10.3 10.3 0 0033 1.4a10.3 10.3 0 00-7.2 2.9L27 5.6a8.5 8.5 0 016-2.4zm0 3.6c1.3 0 2.5.5 3.4 1.3l1.2-1.3A6.7 6.7 0 0033 5a6.7 6.7 0 00-4.6 1.8l1.2 1.3c.9-.8 2.1-1.3 3.4-1.3zm0 3.5l-1.9 2 1.9 1.8 1.9-1.8z"/><rect x="46.5" y=".5" width="22" height="12" rx="3.5" fill="none" stroke="#15131F" opacity=".45"/><rect x="48.5" y="2.5" width="18" height="8" rx="2"/><path d="M70 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" opacity=".45"/></svg>
+  </div>
+  <button class="back" id="back" aria-label="Back"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M10 3.5L5.5 8l4.5 4.5" stroke="#15131F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button class="pill" id="pill"><span id="pillText">Market order</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5l3-3" stroke="#15131F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <div class="title">Buy GOOG</div>
+  <div class="ticker">Alphabet · $172.26</div>
+  <div class="amount-label">Amount</div>
+  <div class="amount">$100.00</div>
+  <div class="amount-sub" id="amountSub">≈ 0.58 shares at $172.26</div>
+
+  <div class="body" id="body"></div>
+
+  <div class="keypad" id="keypad"></div>
+
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet">
+    <div class="grab"></div>
+    <h2>Order type</h2>
+    <p class="sub">Choose when to buy your investment.</p>
+    <p class="sec">BUY NOW</p>
+    <div id="optsNow"></div>
+    <p class="sec" style="margin-top:12px">BUY WHEN THE PRICE MOVES</p>
+    <div id="optsMove"></div>
+  </div>
+
+  <div class="done" id="done">
+    <div class="status"><span class="time">9:41</span></div>
+    <div class="badge"><i><svg width="36" height="36" viewBox="0 0 36 36" fill="none"><path d="M9 18.5l6 6 12-13" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></i></div>
+    <h3 id="doneTitle">You bought GOOG</h3>
+    <p class="dsub" id="doneSub">Your order filled at $172.26.</p>
+    <div class="rows" id="doneRows"></div>
+    <button class="cta" id="doneBtn"><span>Done</span></button>
+    <button class="view">View order</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const fit = () => { const s = Math.min(innerWidth / 402, innerHeight / 874); stage.style.transform = `translate(-50%, -50%) scale(${s})`; };
+  addEventListener('resize', fit); fit();
+  const $ = id => document.getElementById(id);
+  const PRICE = 172.26;
+  const chev = '<svg width="8" height="12" viewBox="0 0 8 12" fill="none"><path d="M2 1.5L6.5 6 2 10.5" stroke="#6E6A80" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const money = n => '$' + n.toFixed(2);
+
+  const TYPES = {
+    market:    { pill: 'Market order', title: 'Market', desc: 'Buy now at the current price', thumb: '<path d="M10 31 C 20 29, 26 23, 33 20 S 43 14, 46 13" class="p"/><circle cx="46" cy="13" r="2.6" class="dot"/>' },
+    limit:     { pill: 'Limit order', title: 'Limit', desc: 'Buy only if the price drops to your price or lower', thumb: '<path d="M6 31 H50" class="dash"/><path d="M9 12 C 18 10, 24 14, 30 22 S 40 31, 44 31" class="p"/><circle cx="44" cy="31" r="2.6" class="dot"/>' },
+    stop:      { pill: 'Stop order', title: 'Stop', desc: 'Buy once the price rises to your price', thumb: '<path d="M6 13 H50" class="dash"/><path d="M9 32 C 18 32, 26 29, 32 21 S 40 13, 44 13" class="p"/><circle cx="44" cy="13" r="2.6" class="dot"/>' },
+    trailing:  { pill: 'Trailing stop order', title: 'Trailing stop', desc: 'Buy when the price rises your set amount from its low', thumb: '<path d="M6 25 H50" class="dash"/><path d="M8 13 C 14 13, 18 31, 25 31 S 33 25, 38 25" class="p"/><circle cx="38" cy="25" r="2.6" class="dot"/>' },
+    stoplimit: { pill: 'Stop limit order', title: 'Stop limit', desc: 'When your stop price is hit, buy only at your limit or lower', thumb: '<path d="M6 12 H50" class="dash" opacity=".5"/><path d="M6 22 H50" class="dash"/><path d="M9 32 C 18 32, 26 29, 32 25 S 40 22, 44 22" class="p"/><circle cx="44" cy="22" r="2.6" class="dot"/>' },
+  };
+  const thumbSvg = k => `<svg class="th" viewBox="0 0 56 42" fill="none"><style>.p{stroke:#5B3FF0;stroke-width:2;stroke-linecap:round}.dash{stroke:#6E6A80;stroke-width:1.2;stroke-dasharray:2.5 2.5}.dot{fill:#5B3FF0}</style>${TYPES[k].thumb}</svg>`;
+  const radio = '<span class="radio"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 6.2l2.3 2.3 4.7-5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+  const opt = k => `<button class="opt" data-type="${k}">${thumbSvg(k)}<span class="tx"><span class="t">${TYPES[k].title}</span><span class="d" style="display:block">${TYPES[k].desc}</span></span>${radio}</button>`;
+  $('optsNow').innerHTML = opt('market');
+  $('optsMove').innerHTML = ['limit', 'stop', 'trailing', 'stoplimit'].map(opt).join('');
+
+  const st = { type: 'market', editing: false, limit: 167, typed: '', seenLimit: false, explain: false };
+
+  const row = (k, v, tap) => `<${tap ? 'button' : 'div'} class="row"${tap ? ` data-tap="${tap}"` : ''}><span class="k">${k}</span><span class="v">${v}${tap ? chev : ''}</span></${tap ? 'button' : 'div'}>`;
+  const cta = label => `<button class="cta" id="cta"><span class="fill"></span><span>${label}</span></button>`;
+
+  function explainer(kind) {
+    if (kind === 'limit') {
+      return `<div class="explainer"><div class="ex-top"><span class="tag">YOUR FIRST LIMIT ORDER</span><button class="gotit" data-tap="gotit">Got it</button></div>
+        <svg width="322" height="96" viewBox="0 0 322 96" fill="none">
+          <path d="M0 66 H322" stroke="#6E6A80" stroke-width="1.2" stroke-dasharray="4 4"/>
+          <text x="0" y="86" font-family="Inter" font-size="11" fill="#6E6A80">Your price · ${money(st.limit).replace('.00', '')}</text>
+          <path class="draw" style="--len:290" d="M2 47 C 50 40, 90 46, 130 30 C 165 16, 200 24, 244 66" stroke="#5B3FF0" stroke-width="2.4" stroke-linecap="round"/>
+          <path class="fade-late" d="M244 66 C 270 54, 296 47, 320 43" stroke="#B9B6C6" stroke-width="2" stroke-dasharray="5 5" stroke-linecap="round"/>
+          <circle class="pop" cx="244" cy="66" r="10" fill="#5B3FF0" fill-opacity=".15"/><circle class="pop" cx="244" cy="66" r="5.5" fill="#5B3FF0"/>
+        </svg>
+        <p>Only buys at ${money(st.limit)} or less. It may not fill if GOOG never drops that low.</p></div>`;
+    }
+    return `<div class="explainer" style="top:226px"><div class="ex-top"><span class="tag">HOW STOP LIMIT WORKS</span><button class="gotit" data-tap="gotit">Got it</button></div>
+      <svg width="322" height="96" viewBox="0 0 322 96" fill="none">
+        <path d="M0 30 H322" stroke="#B9B6C6" stroke-width="1.2" stroke-dasharray="4 4"/><text x="0" y="24" font-family="Inter" font-size="11" fill="#6E6A80">Limit · $179</text>
+        <path d="M0 56 H322" stroke="#6E6A80" stroke-width="1.2" stroke-dasharray="4 4"/><text x="0" y="72" font-family="Inter" font-size="11" fill="#6E6A80">Stop · $175</text>
+        <path class="draw" style="--len:260" d="M2 84 C 60 82, 110 80, 160 70 C 190 64, 205 60, 214 56" stroke="#5B3FF0" stroke-width="2.4" stroke-linecap="round"/>
+        <path class="fade-late" d="M214 56 C 240 48, 270 40, 320 36" stroke="#5B3FF0" stroke-opacity=".45" stroke-width="2" stroke-dasharray="5 5" stroke-linecap="round"/>
+        <circle class="pop" cx="214" cy="56" r="10" fill="#5B3FF0" fill-opacity=".15"/><circle class="pop" cx="214" cy="56" r="5.5" fill="#5B3FF0"/>
+      </svg>
+      <p>At $175.00 your order turns on, then buys only while GOOG is $179.00 or less.</p></div>`;
+  }
+
+  function render(animate = true) {
+    const t = st.type, b = $('body');
+    $('pillText').textContent = TYPES[t].pill;
+    let html = '', sub = '';
+    if (t === 'market') {
+      sub = '≈ 0.58 shares at $172.26';
+      html = `<div class="rows">${row('Purchase by', 'Dollars', 'none')}${row('Est. price per share', '$172.26')}${row('Account', 'Investing')}</div>
+        <p class="note">Buys right away at the best available price, which may differ slightly from $172.26.</p>${cta('Hold to place order')}`;
+    } else if (t === 'limit' && st.editing) {
+      const v = st.typed;
+      const p = v ? parseFloat(v) : 0;
+      const pct = p ? Math.abs((PRICE - p) / PRICE * 100).toFixed(1) + (p <= PRICE ? '% below today’s price' : '% above today’s price') : 'Enter the most you’ll pay per share';
+      sub = p ? `≈ ${(100 / p).toFixed(2)} shares if it fills at ${money(p)}` : 'Shares depend on your limit price';
+      html = `<div class="field"><div><div class="fk">Limit price</div><div class="fs" id="pct">${pct}</div></div><div class="fv${v ? '' : ' empty'}" id="fv">${v ? '$' + v : '$0'}<span class="caret"></span></div></div>
+        <div class="rows">${row('Order expires', 'In 90 days', 'none')}</div>
+        <button class="cta" id="doneEdit" style="top:160px"${v ? '' : ' disabled'}><span>Done</span></button>`;
+      $('amountSub').textContent = sub;
+      if (!animate) { b.innerHTML = html; return; }
+    } else if (t === 'limit') {
+      sub = `≈ ${(100 / st.limit).toFixed(2)} shares if it fills at ${money(st.limit)}`;
+      html = `<div class="rows">${row('Limit price', money(st.limit), 'editLimit')}${row('Order expires', 'In 90 days', 'none')}</div>
+        ${st.explain ? explainer('limit') : `<p class="note">Only buys at ${money(st.limit)} or less. It may not fill if GOOG never drops that low.</p>`}${cta('Hold to place order')}`;
+    } else if (t === 'stoplimit') {
+      sub = 'Shares vary with execution price';
+      html = `<div class="rows">${row('Stop price', '$175.00', 'none')}${row('Limit price', '$179.00', 'none')}${row('Order expires', 'In 90 days', 'none')}${row('Purchase by', 'Dollars', 'none')}</div>
+        ${st.explain ? explainer('stoplimit') : `<p class="note">Turns on at $175.00, then only buys at $179.00 or less.<br/><a data-tap="seehow">See how</a></p>`}${cta('Hold to place order')}`;
+    } else if (t === 'stop') {
+      sub = 'Shares vary with execution price';
+      html = `<div class="rows">${row('Stop price', '$175.00', 'none')}${row('Order expires', 'In 90 days', 'none')}${row('Purchase by', 'Dollars', 'none')}</div>
+        <p class="note">Turns on at $175.00, then buys at the best available price.</p>${cta('Hold to place order')}`;
+    } else {
+      sub = 'Shares vary with execution price';
+      html = `<div class="rows">${row('Trail amount', '2%', 'none')}${row('Order expires', 'In 90 days', 'none')}${row('Purchase by', 'Dollars', 'none')}</div>
+        <p class="note">Buys once GOOG rises 2% from its lowest price after you place the order.</p>${cta('Hold to place order')}`;
+    }
+    $('amountSub').textContent = sub;
+    b.innerHTML = html;
+    if (animate) { b.classList.remove('enter'); void b.offsetWidth; b.classList.add('enter'); }
+    wireCta();
+  }
+
+  // keypad
+  const KEYS = ['1','2','3','4','5','6','7','8','9','.','0','del'];
+  $('keypad').innerHTML = KEYS.map(k => `<button class="key${k === '.' || k === 'del' ? ' flat' : ''}" data-k="${k}">${k === 'del' ? '<svg width="26" height="18" viewBox="0 0 26 18" fill="none"><path d="M8 1.5h15a1.5 1.5 0 011.5 1.5v12a1.5 1.5 0 01-1.5 1.5H8L1.5 9z" stroke="#15131F" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6l6 6M18 6l-6 6" stroke="#15131F" stroke-width="1.6" stroke-linecap="round"/></svg>' : k}</button>`).join('');
+  function press(k) {
+    if (!st.editing) return;
+    let v = st.typed;
+    if (k === 'del') v = v.slice(0, -1);
+    else if (k === '.') { if (!v.includes('.')) v = (v || '0') + '.'; }
+    else if (!(v.includes('.') && v.split('.')[1].length >= 2) && v.replace('.', '').length < 6) v = (v === '0' ? '' : v) + k;
+    st.typed = v; render(false);
+  }
+  $('keypad').addEventListener('click', e => { const k = e.target.closest('.key'); if (k) press(k.dataset.k); });
+
+  function openEditor() {
+    st.editing = true; st.typed = st.seenLimit ? String(st.limit) : '';
+    render(); $('keypad').classList.add('up');
+  }
+  function closeEditor() {
+    const p = parseFloat(st.typed); if (!p) return;
+    st.limit = p; st.editing = false; $('keypad').classList.remove('up');
+    st.explain = !st.seenLimit; st.seenLimit = true; render();
+  }
+
+  // order type sheet
+  const openSheet = () => { document.querySelectorAll('.opt').forEach(o => o.classList.toggle('sel', o.dataset.type === st.type)); $('scrim').classList.add('on'); $('sheet').classList.add('on'); };
+  const closeSheet = () => { $('scrim').classList.remove('on'); $('sheet').classList.remove('on'); };
+  function choose(type) {
+    document.querySelectorAll('.opt').forEach(o => o.classList.toggle('sel', o.dataset.type === type));
+    setTimeout(() => {
+      closeSheet(); st.type = type; st.explain = false;
+      if (type === 'limit') setTimeout(openEditor, 220); else { $('keypad').classList.remove('up'); st.editing = false; render(); }
+    }, 260);
+  }
+  $('pill').addEventListener('click', openSheet);
+  $('scrim').addEventListener('click', closeSheet);
+  $('sheet').addEventListener('click', e => { const o = e.target.closest('.opt'); if (o) choose(o.dataset.type); });
+
+  // taps inside the body
+  $('body').addEventListener('click', e => {
+    if (e.target.closest('#doneEdit')) return closeEditor();
+    const t = e.target.closest('[data-tap]'); if (!t) return;
+    if (t.dataset.tap === 'editLimit') openEditor();
+    if (t.dataset.tap === 'gotit') { st.explain = false; render(); }
+    if (t.dataset.tap === 'seehow') { st.explain = true; render(); }
+  });
+
+  // hold to place order
+  let holdAnim = null;
+  function wireCta() {
+    const b = $('cta'); if (!b) return;
+    b.addEventListener('pointerdown', startHold);
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, endHold));
+  }
+  function startHold() {
+    const b = $('cta'); if (!b) return;
+    b.classList.add('holding');
+    b.querySelector('span:last-child').textContent = 'Keep holding…';
+    holdAnim = b.querySelector('.fill').animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 1000, easing: 'linear', fill: 'forwards' });
+    holdAnim.onfinish = () => { holdAnim = null; placed(); };
+  }
+  function endHold() {
+    const b = $('cta'); if (!b || !holdAnim) return;
+    holdAnim.cancel(); holdAnim = null; b.classList.remove('holding');
+    b.querySelector('span:last-child').textContent = 'Hold to place order';
+  }
+  function placed() {
+    const t = st.type;
+    const r = (k, v) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+    if (t === 'market') {
+      $('doneTitle').textContent = 'You bought GOOG'; $('doneSub').textContent = 'Your order filled at $172.26.';
+      $('doneRows').innerHTML = r('Amount', '$100.00') + r('Shares', '0.58 GOOG') + r('Price per share', '$172.26') + r('Order type', 'Market');
+    } else {
+      const what = { limit: `GOOG drops to ${money(st.limit)} or less`, stop: 'GOOG rises to $175.00', trailing: 'GOOG rises 2% from its low', stoplimit: 'GOOG hits $175.00, at $179.00 or less' }[t];
+      $('doneTitle').textContent = 'Order placed'; $('doneSub').textContent = `We’ll buy if ${what}.`;
+      $('doneRows').innerHTML = r('Amount', '$100.00') + (t === 'limit' ? r('Limit price', money(st.limit)) : '') + r('Expires', 'In 90 days') + r('Order type', TYPES[t].title);
+    }
+    $('done').classList.add('on');
+  }
+  function reset() {
+    $('done').classList.remove('on'); closeSheet(); $('keypad').classList.remove('up');
+    Object.assign(st, { type: 'market', editing: false, limit: 167, typed: '', seenLimit: false, explain: false });
+    render();
+  }
+  $('doneBtn').addEventListener('click', reset);
+  $('back').addEventListener('click', () => { if (st.editing) { st.editing = false; $('keypad').classList.remove('up'); st.type = 'market'; render(); } else reset(); });
+  $('done').querySelector('.status').innerHTML = document.querySelector('.status').innerHTML;
+  render(false);
+
+  // Demo mode (?demo): a see-through touch point taps through the flow on a loop
+  if (/[?&]demo\b/.test(location.search) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const touch = document.createElement('div'); touch.className = 'touch'; stage.appendChild(touch);
+    const place = (x, y, ms) => { touch.style.transitionDuration = ms + 'ms, .15s'; touch.style.transform = `translate(${x}px, ${y}px)`; };
+    place(300, 640, 0);
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const at = el => { const s = stage.getBoundingClientRect(), r = el.getBoundingClientRect(), k = s.width / 402; return [(r.left - s.left + r.width / 2) / k, (r.top - s.top + r.height / 2) / k]; };
+    const go = async (el, ms = 650) => { const [x, y] = at(el); place(x, y, ms); await wait(ms + 60); };
+    const tap = async () => { touch.classList.add('press'); await wait(140); touch.classList.remove('press'); };
+    const key = async k => { const el = document.querySelector(`.key[data-k="${k}"]`); await go(el, 380); await tap(); el.classList.add('tap'); press(k); await wait(90); el.classList.remove('tap'); await wait(220); };
+    (async () => {
+      for (;;) {
+        await wait(1200);
+        await go($('pill')); await tap(); openSheet(); await wait(1000);
+        await go(document.querySelector('.opt[data-type="limit"]')); await tap(); choose('limit'); await wait(1000);
+        await key('1'); await key('6'); await key('7');
+        await wait(400); await go($('doneEdit')); await tap(); closeEditor();
+        await wait(2600);
+        await go($('cta')); touch.classList.add('press'); startHold(); await wait(1150); touch.classList.remove('press');
+        await wait(2600);
+        await go($('doneBtn')); await tap(); reset();
+        place(300, 640, 700);
+      }
+    })();
+  }
+})();
+</script>
+</body>
+</html>

@@ -157,6 +157,12 @@
     /* clicking the card grows it into the project page (browsers with view transitions) */
     @view-transition { navigation: auto; }
     ::view-transition-group(er-stage) { animation-duration: 0.55s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+    /* Investing card: the phone prototype taps through its flow on a loop */
+    .t-inv { background: #EEEBFF; view-transition-name: inv-stage; }
+    .t-inv .ph { position: absolute; left: 50%; top: 7%; height: 86%; aspect-ratio: 402 / 874; transform: translateX(-50%); border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 16px 36px rgba(48, 32, 140, 0.16), 0 2px 6px rgba(48, 32, 140, 0.08); }
+    .t-inv .ph img, .t-inv .ph iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+    .t-inv .ph iframe { pointer-events: none; }
+    ::view-transition-group(inv-stage) { animation-duration: 0.55s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
 
 
     /* ── FOOTER — the homepage footer, scaled down ── */
@@ -348,6 +354,15 @@
         <p class="work-label">Legal Tech - 2026</p>
         <h3 class="work-title">Making AI Document Exceptions Easier to Resolve</h3>
         <p class="work-desc">Designed how compliance operators step in when AI can&rsquo;t match a legal document to a consumer: see what failed, check it against the source, and resolve it with a full audit trail.</p>
+      </a>
+
+      <a class="tile" href="/investing-order-flow">
+        <div class="thumb t-inv">
+          <div class="ph"><img src="images/investing-poster.jpg" alt="" draggable="false"/><iframe src="/investing-prototype?demo" title="Investing order flow prototype playing on a loop" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></div>
+        </div>
+        <p class="work-label">Fintech - 2026</p>
+        <h3 class="work-title">Making Order Types Easier to Understand</h3>
+        <p class="work-desc">Redesigned a mobile buy flow so first-time investors can pick an order type, set a limit price, and see when their order would fill before they commit.</p>
       </a>
 
       <a class="tile" href="/amazon-music">
