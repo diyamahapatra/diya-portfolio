@@ -171,6 +171,8 @@
 <script>
 (() => {
   const stage = document.getElementById('stage');
+  // Inside a portfolio frame, let the page behind show at the edges instead of white
+  if (window.self !== window.top) document.documentElement.style.background = document.body.style.background = 'transparent';
   const DEMO = /[?&]demo\b/.test(location.search);
   let panned = false;
   const fit = () => {
@@ -180,7 +182,9 @@
       stage.style.transform = `translate(-50%, ${-off}px) scale(${s})`;
       return;
     }
-    const s = Math.min(innerWidth / 402, innerHeight / 874); stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+    // When the frame is (nearly) phone-shaped, cover it so no sliver of background shows around the edges
+    const near = Math.abs((innerWidth / innerHeight) / (402 / 874) - 1) < 0.05;
+    const s = (near ? Math.max : Math.min)(innerWidth / 402, innerHeight / 874) * (near ? 1.004 : 1); stage.style.transform = `translate(-50%, -50%) scale(${s})`;
   };
   const pan = on => { panned = on; fit(); };
   addEventListener('resize', fit); fit();
