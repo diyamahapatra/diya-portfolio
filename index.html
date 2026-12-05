@@ -157,6 +157,11 @@
     /* clicking the card grows it into the project page (browsers with view transitions) */
     @view-transition { navigation: auto; }
     ::view-transition-group(er-stage) { animation-duration: 0.55s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+    /* the "open project" arrow (moved here from the Airbnb card), sized to the card like it was there */
+    .t-er, .t-inv { container-type: inline-size; }
+    .card-arrow { position: absolute; right: 3cqw; bottom: 3cqw; width: 4.5cqw; height: 4.5cqw; border-radius: 50%; background: rgba(58, 58, 58, 0.9); display: grid; place-items: center; z-index: 2; transition: transform 0.25s var(--ease), background 0.2s; }
+    .card-arrow svg { width: 2cqw; height: 2cqw; }
+    .tile:hover .card-arrow { transform: scale(1.08); background: #222222; }
     /* Investing card: the phone prototype taps through its flow on a loop */
     .t-inv { aspect-ratio: 11 / 10; background: #EFE6DA; view-transition-name: inv-stage; }
     .t-inv .ph { position: absolute; left: 50%; top: 6%; height: 88%; aspect-ratio: 402 / 874; transform: translateX(-50%); border-radius: 22px; overflow: hidden; background: transparent; box-shadow: 0 16px 36px rgba(48, 32, 140, 0.16), 0 2px 6px rgba(48, 32, 140, 0.08); }
@@ -338,10 +343,7 @@
                 </div>
               </div>
             </div>
-      
-            <span class="cs-arrow" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none"><path d="M7 17 17 7M9 7h8v8" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </span>
+
           </div>
         <p class="work-label">Airbnb - 2026</p>
         <h3 class="work-title">Making the Point of No Return Clearer</h3>
@@ -351,6 +353,7 @@
       <a class="tile" href="/exception-review">
         <div class="thumb t-er">
           <div class="vw"><img src="images/exception-review-poster.jpg" alt="" draggable="false"/><iframe src="/exception-review-prototype?demo" title="Exception review prototype playing on a loop" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></div>
+          <span class="card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M7 17 17 7M9 7h8v8" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </div>
         <p class="work-label">Legal Tech - 2026</p>
         <h3 class="work-title">Making AI Document Exceptions Easier to Resolve</h3>
@@ -370,6 +373,7 @@
       <a class="tile" href="/investing-order-flow">
         <div class="thumb t-inv">
           <div class="ph"><img src="images/investing-poster.jpg" alt="" draggable="false"/><iframe src="/investing-prototype?demo" title="Investing order flow prototype playing on a loop" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></div>
+          <span class="card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M7 17 17 7M9 7h8v8" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </div>
         <p class="work-label">Fintech - 2026</p>
         <h3 class="work-title">Making Order Types Easier to Understand</h3>
