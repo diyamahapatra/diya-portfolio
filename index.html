@@ -121,6 +121,8 @@
     .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 14px; }
     /* card hover — the homepage fade: the hovered card dims, nothing moves */
     .tile { display: block; transition: opacity 0.22s var(--ease); }
+    /* masonry: each card spans as many 4px rows as it is tall, so a card tucks under a shorter neighbour (set up by the script at the end) */
+    .grid.masonry { grid-auto-rows: 4px; row-gap: 0; align-items: start; }
     .tile:hover { opacity: 0.75; }
     .thumb {
       position: relative; overflow: hidden;
@@ -602,5 +604,22 @@
     })();
   </script>
   <script src="airbnb-card/airbnb-case-card.js"></script>
+  <script>
+    /* Masonry for the Work grid: cards alternate left/right in page order, but a card can move up
+       into the space under a shorter card above it. Single column on phones stays as is. */
+    (function () {
+      var grid = document.querySelector('.grid'); if (!grid) return;
+      var tiles = Array.prototype.slice.call(grid.children);
+      function layout() {
+        var cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+        if (cols < 2) { grid.classList.remove('masonry'); tiles.forEach(function (t) { t.style.gridRowEnd = ''; t.style.gridColumn = ''; }); return; }
+        grid.classList.add('masonry');
+        tiles.forEach(function (t, i) { t.style.gridColumn = String(i % 2 + 1); t.style.gridRowEnd = 'span ' + Math.ceil((t.getBoundingClientRect().height + 40) / 4); });
+      }
+      layout();
+      if ('ResizeObserver' in window) { var ro = new ResizeObserver(layout); tiles.forEach(function (t) { ro.observe(t); }); }
+      addEventListener('resize', layout); addEventListener('load', layout);
+    })();
+  </script>
 </body>
 </html>
