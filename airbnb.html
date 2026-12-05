@@ -1869,6 +1869,12 @@
       .cs-section .wf-note p { font-size:10.5px; }
       .wf-cap { grid-template-columns:1fr; gap:8px; }
     }
+    /* Next Up thumbnails for the prototype projects */
+    .nu-proto { display: flex; align-items: center; justify-content: center; position: relative; min-width: 0; }
+    .nu-er { background: #DDE5FF; }
+    .nu-er img { width: 84%; border-radius: 6px; box-shadow: 0 12px 30px rgba(30, 45, 110, 0.16); }
+    .nu-inv { background: #F5EFE6; }
+    .nu-inv img { position: absolute; top: 7%; left: 50%; height: 86%; width: auto; transform: translateX(-50%); border-radius: 14px; box-shadow: 0 12px 30px rgba(48, 32, 140, 0.14); }
   </style>
   <script>
     (function () {
@@ -2096,17 +2102,9 @@
     <p class="next-up-label">Next Up…</p>
     <div class="next-up-grid">
 
-      <a class="next-up-card" href="/carbon-sustain">
-          <div class="work-thumb thumb-2">
-            <div class="thumb-2-img-wrap">
-              <div class="t2-frame-enter">
-                <div class="t2-glass-frame">
-                  <img src="images/carbs.png" alt="Carbon Sustain" draggable="false"/>
-                </div>
-              </div>
-            </div>
-          </div>
-          <p class="next-up-title">Making Carbon Data Actionable</p>
+      <a class="next-up-card" href="/investing-order-flow">
+          <div class="work-thumb nu-proto nu-inv"><img src="images/investing-poster.jpg" alt="Investing order flow prototype" draggable="false"/></div>
+          <p class="next-up-title">Making Order Types Easier to Understand</p>
         </a>
 
       <a class="next-up-card" href="/amazon-music">
@@ -2327,5 +2325,6 @@
     })();
 </script>
 
+  <script src="/liquid/footer-warp.js" defer></script>
 </body>
 </html>
