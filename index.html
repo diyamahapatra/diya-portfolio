@@ -118,7 +118,7 @@
 
     /* ── WORK GRID ── */
     .main { flex: 1; min-width: 0; margin-left: var(--side); padding: 32px 32px 64px 0; }
-    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 14px; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px 14px; }
     /* card hover — the homepage fade: the hovered card dims, nothing moves */
     .tile { display: block; transition: opacity 0.22s var(--ease); }
     /* masonry: each card spans as many 4px rows as it is tall, so a card tucks under a shorter neighbour (set up by the script at the end) */
@@ -614,7 +614,7 @@
         var cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
         if (cols < 2) { grid.classList.remove('masonry'); tiles.forEach(function (t) { t.style.gridRowEnd = ''; t.style.gridColumn = ''; }); return; }
         grid.classList.add('masonry');
-        tiles.forEach(function (t, i) { t.style.gridColumn = String(i % 2 + 1); t.style.gridRowEnd = 'span ' + Math.ceil((t.getBoundingClientRect().height + 40) / 4); });
+        tiles.forEach(function (t, i) { t.style.gridColumn = String(i % 2 + 1); t.style.gridRowEnd = 'span ' + Math.ceil((t.getBoundingClientRect().height + 56) / 4); });
       }
       layout();
       if ('ResizeObserver' in window) { var ro = new ResizeObserver(layout); tiles.forEach(function (t) { ro.observe(t); }); }
