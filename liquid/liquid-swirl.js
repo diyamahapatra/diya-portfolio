@@ -5,7 +5,7 @@
   var VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   var FRAG = [
     'precision highp float;',
-    'uniform vec2 res;uniform float t;uniform vec4 pts[16];uniform float life[16];',
+    'uniform vec2 res;uniform float t;uniform float light;uniform vec4 pts[16];uniform float life[16];',
     'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
     'float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}',
     'float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}',
@@ -20,6 +20,7 @@
     '  vec3 holo=mix(peri,lav,smoothstep(.25,.42,f));holo=mix(holo,cy,smoothstep(.44,.56,f));holo=mix(holo,pale,smoothstep(.6,.72,f));',
     '  holo=mix(holo,org,smoothstep(.6,.9,r.y)*.35);',
     '  vec3 base=mix(vec3(.13,.12,.16),vec3(.19,.15,.24),clamp(uv.x*.5+v*.6,0.,1.));',
+    '  base=mix(base,vec3(.975,.97,.985),light);',
     '  base+=(fbm(p*2.2+q)-.5)*.05;',
     '  vec3 col=mix(base,holo,band);',
     '  col+=vec3(1.,.45,.55)*exp(-abs(g-.95)*7.)*.10;',
@@ -32,7 +33,7 @@
     '  vec3 c;',
     '  if(dot(d,d)<1e-7){c=scene(uv);}',
     '  else{c=vec3(scene(uv-d*1.35).r,scene(uv-d).g,scene(uv-d*.68).b);}',
-    '  c+=(hash(gl_FragCoord.xy+fract(t))-.5)*.035;',
+    '  c+=(hash(gl_FragCoord.xy+fract(t))-.5)*mix(.035,.015,light);',
     '  gl_FragColor=vec4(c,1.);',
     '}'
   ].join('\n');
@@ -47,7 +48,10 @@
     var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     var a = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-    var uRes = gl.getUniformLocation(prog, 'res'), uT = gl.getUniformLocation(prog, 't');
+    var uRes = gl.getUniformLocation(prog, 'res'), uT = gl.getUniformLocation(prog, 't'), uLight = gl.getUniformLocation(prog, 'light');
+    var light = canvas.dataset.tone === 'light' ? 1 : 0;
+    // data-track="parent": follow the cursor over the canvas's parent (when content sits on top of it)
+    var track = canvas.dataset.track === 'parent' ? canvas.parentElement : canvas;
     var uPts = gl.getUniformLocation(prog, 'pts'), uLife = gl.getUniformLocation(prog, 'life');
 
     var N = 16, pts = new Float32Array(N * 4), life = new Float32Array(N), head = 0, last = null;
@@ -60,11 +64,11 @@
       last = { x: x, y: y };
     }
     function toUV(e) { var r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height]; }
-    canvas.addEventListener('pointermove', function (e) { var u = toUV(e); push(u[0], u[1]); });
-    canvas.addEventListener('pointerleave', function () { last = null; });
+    track.addEventListener('pointermove', function (e) { var u = toUV(e); push(u[0], u[1]); });
+    track.addEventListener('pointerleave', function () { last = null; });
 
     function size() {
-      var dpr = Math.min(window.devicePixelRatio || 1, 1.5), r = canvas.getBoundingClientRect();
+      var r = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, r.width > 900 ? 1 : 1.5);
       canvas.width = Math.max(1, Math.round(r.width * dpr)); canvas.height = Math.max(1, Math.round(r.height * dpr));
       gl.viewport(0, 0, canvas.width, canvas.height);
     }
@@ -81,7 +85,7 @@
         push(wx, wy);
       }
       for (var i = 0; i < N; i++) life[i] *= 0.93;
-      gl.uniform2f(uRes, canvas.width, canvas.height); gl.uniform1f(uT, reduce ? 4 : t);
+      gl.uniform2f(uRes, canvas.width, canvas.height); gl.uniform1f(uT, reduce ? 4 : t); gl.uniform1f(uLight, light);
       gl.uniform4fv(uPts, pts); gl.uniform1fv(uLife, life);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       if (visible && !reduce) raf = requestAnimationFrame(frame);
@@ -91,7 +95,7 @@
       new IntersectionObserver(function (es) { visible = es[0].isIntersecting; if (visible) play(); }, { rootMargin: '100px' }).observe(canvas);
     }
     document.addEventListener('visibilitychange', function () { visible = !document.hidden; if (visible) play(); });
-    if (reduce) canvas.addEventListener('pointermove', play);
+    if (reduce) track.addEventListener('pointermove', play);
     play();
   }
   function init() { Array.prototype.forEach.call(document.querySelectorAll('canvas.liquid-swirl'), start); }
