@@ -67,8 +67,17 @@
       last = { x: x, y: y };
     }
     function toUV(e) { var r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height]; }
-    track.addEventListener('pointermove', function (e) { var u = toUV(e); push(u[0], u[1]); });
-    track.addEventListener('pointerleave', function () { last = null; });
+    if (track === canvas) {
+      track.addEventListener('pointermove', function (e) { var u = toUV(e); push(u[0], u[1]); });
+      track.addEventListener('pointerleave', function () { last = null; });
+    } else {
+      // follow the cursor anywhere over the parent, even where another layer (a pinned sidebar) sits on top
+      window.addEventListener('pointermove', function (e) {
+        var r = track.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { last = null; return; }
+        var u = toUV(e); push(u[0], u[1]);
+      }, { passive: true });
+    }
 
     function size() {
       var r = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, r.width > 900 ? 1 : 1.5);
@@ -98,7 +107,7 @@
       new IntersectionObserver(function (es) { visible = es[0].isIntersecting; if (visible) play(); }, { rootMargin: '100px' }).observe(canvas);
     }
     document.addEventListener('visibilitychange', function () { visible = !document.hidden; if (visible) play(); });
-    if (reduce) track.addEventListener('pointermove', play);
+    if (reduce) window.addEventListener('pointermove', play, { passive: true });
     play();
   }
   function init() { Array.prototype.forEach.call(document.querySelectorAll('canvas.liquid-swirl'), start); }

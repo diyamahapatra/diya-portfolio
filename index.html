@@ -565,15 +565,20 @@
 
       function start() { if (raf === null) raf = requestAnimationFrame(frame); }
 
-      footer.addEventListener('pointermove', function (e) {
-        var r = footer.getBoundingClientRect();
+      /* listen on the whole window: the pinned sidebar sits over the footer's left side,
+         so the footer itself never sees the cursor there */
+      function inFooter(e) { var r = footer.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom ? r : null; }
+      window.addEventListener('pointermove', function (e) {
+        var r = inFooter(e);
+        if (!r) { last = null; return; }
         wipe(e.clientX - r.left, e.clientY - r.top);
       }, { passive: true });
 
       /* re-entering elsewhere shouldn't drag a streak across the whole footer */
       footer.addEventListener('pointerleave', function () { last = null; });
-      footer.addEventListener('pointerdown', function (e) {
-        var r = footer.getBoundingClientRect();
+      window.addEventListener('pointerdown', function (e) {
+        var r = inFooter(e);
+        if (!r) return;
         last = null;
         wipe(e.clientX - r.left, e.clientY - r.top);
       }, { passive: true });
