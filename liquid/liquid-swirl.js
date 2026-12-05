@@ -5,7 +5,7 @@
   var VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   var FRAG = [
     'precision highp float;',
-    'uniform vec2 res;uniform float t;uniform float light;uniform vec4 pts[16];uniform float life[16];',
+    'uniform vec2 res;uniform float t;uniform float light;uniform float wash;uniform vec4 pts[16];uniform float life[16];',
     'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
     'float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}',
     'float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}',
@@ -33,6 +33,7 @@
     '  vec3 c;',
     '  if(dot(d,d)<1e-7){c=scene(uv);}',
     '  else{c=vec3(scene(uv-d*1.35).r,scene(uv-d).g,scene(uv-d*.68).b);}',
+    '  c=mix(c,vec3(.985,.98,.99),wash);',
     '  c+=(hash(gl_FragCoord.xy+fract(t))-.5)*mix(.035,.015,light);',
     '  gl_FragColor=vec4(c,1.);',
     '}'
@@ -50,6 +51,8 @@
     var a = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     var uRes = gl.getUniformLocation(prog, 'res'), uT = gl.getUniformLocation(prog, 't'), uLight = gl.getUniformLocation(prog, 'light');
     var light = canvas.dataset.tone === 'light' ? 1 : 0;
+    var wash = parseFloat(canvas.dataset.wash || '0') || 0;   // data-wash: fade the colors toward white (0–1)
+    var uWash = gl.getUniformLocation(prog, 'wash');
     // data-track="parent": follow the cursor over the canvas's parent (when content sits on top of it)
     var track = canvas.dataset.track === 'parent' ? canvas.parentElement : canvas;
     var uPts = gl.getUniformLocation(prog, 'pts'), uLife = gl.getUniformLocation(prog, 'life');
@@ -85,7 +88,7 @@
         push(wx, wy);
       }
       for (var i = 0; i < N; i++) life[i] *= 0.93;
-      gl.uniform2f(uRes, canvas.width, canvas.height); gl.uniform1f(uT, reduce ? 4 : t); gl.uniform1f(uLight, light);
+      gl.uniform2f(uRes, canvas.width, canvas.height); gl.uniform1f(uT, reduce ? 4 : t); gl.uniform1f(uLight, light); gl.uniform1f(uWash, wash);
       gl.uniform4fv(uPts, pts); gl.uniform1fv(uLife, life);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       if (visible && !reduce) raf = requestAnimationFrame(frame);
