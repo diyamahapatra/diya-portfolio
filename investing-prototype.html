@@ -20,7 +20,7 @@
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 
   /* The phone is designed at 402 × 874 and scaled to fit its frame */
-  #stage { position: absolute; left: 50%; top: 50%; width: 402px; height: 874px; transform-origin: center; background: #fff; overflow: hidden; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 402px; height: 874px; transform-origin: center; background: #fff; overflow: hidden; transition: transform .7s cubic-bezier(.45, 0, .2, 1); }
 
   .status { position: absolute; left: 0; top: 0; width: 402px; height: 54px; }
   .status .time { position: absolute; left: 44px; top: 18px; font-weight: 600; font-size: 17px; }
@@ -171,7 +171,18 @@
 <script>
 (() => {
   const stage = document.getElementById('stage');
-  const fit = () => { const s = Math.min(innerWidth / 402, innerHeight / 874); stage.style.transform = `translate(-50%, -50%) scale(${s})`; };
+  const DEMO = /[?&]demo\b/.test(location.search);
+  let panned = false;
+  const fit = () => {
+    if (DEMO && innerWidth / innerHeight > 402 / 874) {
+      const s = innerWidth / 402, off = panned ? Math.max(0, 874 * s - innerHeight) : 0;
+      stage.style.top = '0'; stage.style.transformOrigin = 'top center';
+      stage.style.transform = `translate(-50%, ${-off}px) scale(${s})`;
+      return;
+    }
+    const s = Math.min(innerWidth / 402, innerHeight / 874); stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+  };
+  const pan = on => { panned = on; fit(); };
   addEventListener('resize', fit); fit();
   const $ = id => document.getElementById(id);
   const PRICE = 172.26;
@@ -349,10 +360,10 @@
   render(false);
 
   // Demo mode (?demo): a see-through touch point taps through the flow on a loop
-  if (/[?&]demo\b/.test(location.search) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (DEMO && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const touch = document.createElement('div'); touch.className = 'touch'; stage.appendChild(touch);
     const place = (x, y, ms) => { touch.style.transitionDuration = ms + 'ms, .15s'; touch.style.transform = `translate(${x}px, ${y}px)`; };
-    place(300, 640, 0);
+    place(300, 560, 0);
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const at = el => { const s = stage.getBoundingClientRect(), r = el.getBoundingClientRect(), k = s.width / 402; return [(r.left - s.left + r.width / 2) / k, (r.top - s.top + r.height / 2) / k]; };
     const go = async (el, ms = 650) => { const [x, y] = at(el); place(x, y, ms); await wait(ms + 60); };
@@ -362,14 +373,14 @@
       for (;;) {
         await wait(1200);
         await go($('pill')); await tap(); openSheet(); await wait(1000);
-        await go(document.querySelector('.opt[data-type="limit"]')); await tap(); choose('limit'); await wait(1000);
+        await go(document.querySelector('.opt[data-type="limit"]')); await tap(); choose('limit'); await wait(500); pan(true); await wait(800);
         await key('1'); await key('6'); await key('7');
         await wait(400); await go($('doneEdit')); await tap(); closeEditor();
         await wait(2600);
         await go($('cta')); touch.classList.add('press'); startHold(); await wait(1150); touch.classList.remove('press');
         await wait(2600);
-        await go($('doneBtn')); await tap(); reset();
-        place(300, 640, 700);
+        await go($('doneBtn')); await tap(); reset(); pan(false); await wait(700);
+        place(300, 560, 700);
       }
     })();
   }
